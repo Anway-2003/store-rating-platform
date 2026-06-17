@@ -1,0 +1,58 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// Enforcing the 3 specific roles from the challenge
+enum Role {
+  SYSTEM_ADMIN
+  NORMAL_USER
+  STORE_OWNER
+}
+
+model User {
+  id        Int      @id @default(autoincrement())
+  name      String   // Min 20, Max 60 rule will be enforced in the Express route
+  email     String   @unique
+  password  String
+  address   String?  // Max 400 rule enforced in Express
+  role      Role     @default(NORMAL_USER)
+  createdAt DateTime @default(now())
+
+  // Relationships
+  stores  Store[]  // If the user is a STORE_OWNER
+  ratings Rating[] // Ratings submitted by the user
+}
+
+model Store {
+  id        Int      @id @default(autoincrement())
+  name      String
+  email     String   @unique
+  address   String
+  createdAt DateTime @default(now())
+
+  // Foreign Key linking to the User table
+  ownerId Int
+  owner   User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  
+  ratings Rating[]
+}
+
+model Rating {
+  id        Int      @id @default(autoincrement())
+  rating    Int      // 1 to 5 range enforced in Express validation
+  createdAt DateTime @default(now())
+
+  // Foreign Keys
+  userId  Int
+  user    User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  storeId Int
+  store   Store @relation(fields: [storeId], references: [id], onDelete: Cascade)
+
+  // Ensures a user can only leave one rating per store (but they can update it)
+  @@unique([userId, storeId]) 
+}
